@@ -6,3 +6,4 @@ videosdk==0.0.6
 deepgram-sdk==3.4.0
 elevenlabs==1.9.0
 openai==1.50.2
+speechify-api

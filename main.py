@@ -8,6 +8,7 @@ import traceback
 import logging
 from agent.audio_stream_track import CustomAudioStreamTrack
 from tts.elevenlabs_tts import ElevenLabsTTS
+from tts.speechify_tts import SpeechifyTTS
 from intelligence.intelligence_client import OpenAIIntelligence
 from stt.deepgram_stt import DeepgramSTT
 from agent.agent import AIInterviewer
@@ -18,7 +19,8 @@ room_id = os.getenv("ROOM_ID")
 auth_token = os.getenv("AUTH_TOKEN")
 language = os.getenv("LANGUAGE", "en-US")
 stt_api_key = os.getenv("DEEPGRAM_API_KEY")
-tts_api_key = os.getenv("ELEVENLABS_API_KEY")
+elevenlabs_api_key = os.getenv("ELEVENLABS_API_KEY")
+speechify_api_key = os.getenv("SPEECHIFY_API_KEY")
 llm_api_key = os.getenv("LLM_API_KEY")
 agent: AIInterviewer = None
 stopped: bool = False
@@ -40,11 +42,22 @@ async def run():
             handle_interruption=True,
         )
 
-        # tts client
-        tts_client = ElevenLabsTTS(
-            api_key=tts_api_key,
-            output_track=audio_track,
-        )
+        # tts client - use Speechify if API key is provided, otherwise fallback to ElevenLabs
+        if speechify_api_key:
+            print("Using Speechify TTS")
+            tts_client = SpeechifyTTS(
+                api_key=speechify_api_key,
+                output_track=audio_track,
+                language=language
+            )
+        elif elevenlabs_api_key:
+            print("Using ElevenLabs TTS")
+            tts_client = ElevenLabsTTS(
+                api_key=elevenlabs_api_key,
+                output_track=audio_track,
+            )
+        else:
+            raise ValueError("Either SPEECHIFY_API_KEY or ELEVENLABS_API_KEY must be provided")
 
         # intelligence client
         intelligence_client = OpenAIIntelligence( 
