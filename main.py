@@ -8,6 +8,7 @@ import traceback
 import logging
 from agent.audio_stream_track import CustomAudioStreamTrack
 from tts.elevenlabs_tts import ElevenLabsTTS
+from tts.sixtydb_tts import SixtyDBTTS
 from intelligence.intelligence_client import OpenAIIntelligence
 from stt.deepgram_stt import DeepgramSTT
 from agent.agent import AIInterviewer
@@ -20,6 +21,10 @@ language = os.getenv("LANGUAGE", "en-US")
 stt_api_key = os.getenv("DEEPGRAM_API_KEY")
 tts_api_key = os.getenv("ELEVENLABS_API_KEY")
 llm_api_key = os.getenv("LLM_API_KEY")
+# TTS provider selection: "elevenlabs" (default) or "60db"
+tts_provider = os.getenv("TTS_PROVIDER", "elevenlabs").lower()
+sixtydb_api_key = os.getenv("SIXTYDB_API_KEY")
+sixtydb_voice_id = os.getenv("SIXTYDB_VOICE_ID")
 agent: AIInterviewer = None
 stopped: bool = False
 
@@ -40,11 +45,20 @@ async def run():
             handle_interruption=True,
         )
 
-        # tts client
-        tts_client = ElevenLabsTTS(
-            api_key=tts_api_key,
-            output_track=audio_track,
-        )
+        # tts client (provider chosen via TTS_PROVIDER env var)
+        if tts_provider == "60db":
+            print("Using 60db TTS")
+            tts_client = SixtyDBTTS(
+                api_key=sixtydb_api_key,
+                output_track=audio_track,
+                voice_id=sixtydb_voice_id,
+            )
+        else:
+            print("Using ElevenLabs TTS")
+            tts_client = ElevenLabsTTS(
+                api_key=tts_api_key,
+                output_track=audio_track,
+            )
 
         # intelligence client
         intelligence_client = OpenAIIntelligence( 
