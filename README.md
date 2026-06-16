@@ -1,7 +1,7 @@
 
 # Voice AI for Interviews 🗣️
 
-Build a realtime AI interviewer voice agent that joins meetings to assess, engage, and evaluate candidates with precision. This project demonstrates the integration of Deepgram (STT), OpenAI (LLM), and Eleven Labs (TTS) via WebRTC for natural, conversational interactions.
+Build a realtime AI interviewer voice agent that joins meetings to assess, engage, and evaluate candidates with precision. This project demonstrates the integration of Deepgram (STT), OpenAI (LLM), and a pluggable TTS layer — **Eleven Labs** or **60db** — via WebRTC for natural, conversational interactions.
 
 ## Overview
 
@@ -17,7 +17,7 @@ Before you begin, ensure you have the following:
 *   **Python:** Version 3.11.2 or higher.
 *   **API Keys & Tokens:**
     *   Deepgram API Key
-    *   Eleven Labs API Key
+    *   A TTS API Key — **Eleven Labs** *or* **60db** (pick one via `TTS_PROVIDER`)
     *   LLM API Key (for OpenAI or your custom LLM)
     *   Video SDK Room ID
     *   Video SDK Auth Token (valid for joining a meeting)
@@ -49,10 +49,51 @@ cp .env.example .env
 ROOM_ID="YOUR_MEETING_ROOM_ID"
 AUTH_TOKEN="YOUR_VIDEO_SDK_AUTH_TOKEN" # https://app.videosdk.live/
 DEEPGRAM_API_KEY="YOUR_DEEPGRAM_API_KEY" # https://console.deepgram.com/
-ELEVENLABS_API_KEY="YOUR_ELEVENLABS_API_KEY" # https://elevenlabs.io/app/settings/api-keys
 LLM_API_KEY="YOUR_OPENAI_OR_CUSTOM_LLM_API_KEY" # https://platform.openai.com/api-keys
 LANGUAGE="en" # Or the language code supported by Deepgram (e.g., "es", "fr")
+
+# --- TTS provider selection ---
+TTS_PROVIDER="elevenlabs" # "elevenlabs" (default) or "60db"
+
+# Used when TTS_PROVIDER="elevenlabs"
+ELEVENLABS_API_KEY="YOUR_ELEVENLABS_API_KEY" # https://elevenlabs.io/app/settings/api-keys
+
+# Used when TTS_PROVIDER="60db"
+SIXTYDB_API_KEY="YOUR_60DB_API_KEY" # https://60db.ai
+SIXTYDB_VOICE_ID="YOUR_60DB_VOICE_ID" # from GET https://api.60db.ai/myvoices
 ```
+
+
+## Choosing a TTS Provider 🔊
+
+This project ships with a pluggable TTS layer. Both providers implement the same
+`TTS` interface (`tts/tts.py`) and stream **24 kHz, mono, 16-bit PCM** audio into the
+WebRTC track, so behaviour (pacing, interruption/barge-in) is identical regardless of
+which one you pick.
+
+Switch providers with a single env var — no code changes needed:
+
+| `TTS_PROVIDER` | Implementation | Transport | Model / Format |
+| -------------- | -------------- | --------- | -------------- |
+| `elevenlabs` (default) | `tts/elevenlabs_tts.py` | HTTPS streaming | `eleven_multilingual_v2`, `pcm_24000` |
+| `60db` | `tts/sixtydb_tts.py` | WebSocket (`wss://api.60db.ai/ws/tts`) | `LINEAR16` @ 24000 Hz |
+
+**To use 60db:**
+
+```bash
+# in your .env
+TTS_PROVIDER="60db"
+SIXTYDB_API_KEY="sk_live_..."
+SIXTYDB_VOICE_ID="<voice_id from https://api.60db.ai/myvoices>"
+```
+
+The 60db client opens a TTS WebSocket per response and follows the documented
+context flow (`create_context` → `send_text` → `flush_context` → stream `audio_chunk`s
+→ `close_context`), requesting `LINEAR16` @ 24 kHz so the bytes drop straight into the
+audio track with no decoding or resampling.
+
+> **Note:** Speech-to-Text stays on **Deepgram**. 60db STT is batch/file-upload only and
+> isn't suited to the realtime streaming pipeline this agent uses.
 
 
 ## Features ✨
@@ -60,7 +101,7 @@ LANGUAGE="en" # Or the language code supported by Deepgram (e.g., "es", "fr")
 *   **Realtime Interaction:** Joins a live meeting and interacts conversationally.
 *   **Speech-to-Text (STT):** Transcribes participant speech using Deepgram (Nova 2 model).
 *   **Large Language Model (LLM):** Generates responses using OpenAI (GPT-4 model), maintaining conversation context.
-*   **Text-to-Speech (TTS):** Converts the AI's responses into natural-sounding speech using Eleven Labs (multilingual V2 model).
+*   **Text-to-Speech (TTS):** Converts the AI's responses into natural-sounding speech using a pluggable provider — Eleven Labs (multilingual V2 model) or 60db (WebSocket, LINEAR16 @ 24 kHz) — selectable via `TTS_PROVIDER`.
 *   **WebRTC Integration:** Uses Video SDK to handle audio streaming in and out of the meeting.
 *   **Customizable:** Easily modify the AI's system prompt and audio processing parameters.
 
